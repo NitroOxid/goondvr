@@ -41,10 +41,14 @@ func (c *ChannelConfig) Sanitize() {
 
 // NormalizeSite returns a supported site name, defaulting to Chaturbate.
 func NormalizeSite(site string) string {
-	if site == "stripchat" {
+	switch site {
+	case "stripchat":
 		return "stripchat"
+	case "bongacams":
+		return "bongacams"
+	default:
+		return "chaturbate"
 	}
-	return "chaturbate"
 }
 
 // NormalizeFinalizeMode returns a supported finalization mode.

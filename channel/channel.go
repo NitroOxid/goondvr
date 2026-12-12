@@ -153,8 +153,11 @@ func (ch *Channel) ExportInfo() *entity.ChannelInfo {
 	ch.logsMu.RUnlock()
 
 	siteDomain := server.Config.Domain // default to Chaturbate domain
-	if ch.Config.Site == "stripchat" {
+	switch ch.Config.Site {
+	case "stripchat":
 		siteDomain = "https://stripchat.com/"
+	case "bongacams":
+		siteDomain = "https://bongacams.com/"
 	}
 
 	site := ch.Config.Site

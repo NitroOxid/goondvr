@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/HeapOfChaos/goondvr/bongacams"
 	"github.com/HeapOfChaos/goondvr/chaturbate"
 	"github.com/HeapOfChaos/goondvr/internal"
 	"github.com/HeapOfChaos/goondvr/notifier"
@@ -22,6 +23,8 @@ func resolveSite(siteName string) site.Site {
 	switch siteName {
 	case "stripchat":
 		return stripchat.New()
+	case "bongacams":
+		return bongacams.New()
 	default:
 		return chaturbate.New()
 	}
