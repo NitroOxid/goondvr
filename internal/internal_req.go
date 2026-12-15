@@ -15,6 +15,10 @@ import (
 	"github.com/HeapOfChaos/goondvr/server"
 )
 
+// browserUA is sent when the settings have no User-Agent: the site's CDN refuses
+// requests that do not look like a browser's.
+const browserUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
 // Req represents an HTTP client with customized settings.
 type Req struct {
 	client  *http.Client
@@ -36,7 +40,7 @@ func NewReq() *Req {
 func NewMediaReq() *Req {
 	return &Req{
 		client: &http.Client{
-			Transport: CreateTransport(),
+			Transport: newMediaTransport(),
 		},
 		isMedia: true,
 	}
@@ -47,7 +51,7 @@ func NewMediaReq() *Req {
 func NewMediaReqWithReferer(referer string) *Req {
 	return &Req{
 		client: &http.Client{
-			Transport: CreateTransport(),
+			Transport: newMediaTransport(),
 		},
 		isMedia: true,
 		referer: referer,
@@ -117,7 +121,7 @@ func (h *Req) GetBytes(ctx context.Context, url string) ([]byte, error) {
 	}
 
 	if resp.StatusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("forbidden: %w", ErrPrivateStream)
+		return nil, forbidden{}
 	}
 
 	return b, err
@@ -171,7 +175,7 @@ func (h *Req) DoRequest(req *http.Request) (string, error) {
 	}
 
 	if resp.StatusCode == http.StatusForbidden {
-		return "", fmt.Errorf("forbidden: %w", ErrPrivateStream)
+		return "", forbidden{}
 	}
 
 	return string(b), nil
@@ -203,6 +207,17 @@ func (h *Req) SetRequestHeaders(req *http.Request) {
 	}
 	if server.Config.UserAgent != "" {
 		req.Header.Set("User-Agent", server.Config.UserAgent)
+	} else {
+		// The site's CDN refuses requests that do not look like a browser's.
+		req.Header.Set("User-Agent", browserUA)
+	}
+	if h.isMedia {
+		// Headers a browser sends with media (playlist/segment) requests; the CDN checks them.
+		req.Header.Set("Accept", "*/*")
+		req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+		req.Header.Set("Sec-Fetch-Dest", "empty")
+		req.Header.Set("Sec-Fetch-Mode", "cors")
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
 	}
 	if shouldSendConfiguredCookies(req.URL) {
 		if cookieHeader := NormalizeCookieString(server.Config.Cookies); cookieHeader != "" {

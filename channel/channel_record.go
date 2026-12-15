@@ -77,6 +77,8 @@ func (ch *Channel) Monitor(runID uint64) {
 		}
 		onRetry := func(_ uint, err error) {
 			ch.UpdateOnlineStatus(false)
+			refused := errors.Is(err, internal.ErrForbidden)  // a 403 also matches ErrPrivateStream, but it is not a private show
+			video := errors.Is(err, internal.ErrVideoRefused) // the 403 came from the video server, to which no cookie is sent
 
 			// Reset CF block count whenever a non-CF response is received.
 			if !errors.Is(err, internal.ErrCloudflareBlocked) && ch.CFBlockCount > 0 {
@@ -87,6 +89,10 @@ func (ch *Channel) Monitor(runID uint64) {
 
 			if errors.Is(err, internal.ErrChannelOffline) {
 				ch.Info("channel is offline, try again in %d min(s)", server.Config.Interval)
+			} else if video {
+				ch.Info("the video server refused the playlist (HTTP 403) although the site says the channel is on the air: it is not a private show; trying again in %d min(s)", server.Config.Interval)
+			} else if refused {
+				ch.Info("the site refused the request (HTTP 403), it is not a private show: try cookies and the browser's User-Agent (-cookies, -user-agent); trying again in %d min(s)", server.Config.Interval)
 			} else if errors.Is(err, internal.ErrPrivateStream) {
 				ch.Info("channel is in a private show, try again in %d min(s)", server.Config.Interval)
 			} else if errors.Is(err, internal.ErrHiddenStream) {
@@ -216,6 +222,11 @@ func (ch *Channel) RecordStream(ctx context.Context, runID uint64, s site.Site, 
 
 	playlist, err := chaturbate.FetchPlaylist(ctx, streamInfo.HLSURL, ch.Config.Resolution, ch.Config.Framerate, streamInfo.CDNReferer, streamInfo.MouflonPDKey)
 	if err != nil {
+		// The site says it is on the air and its video server answers 403: a private show would not
+		// have an address, so this is a refusal of the request, not a private show.
+		if errors.Is(err, internal.ErrForbidden) {
+			return fmt.Errorf("get playlist: %w: %w", internal.ErrVideoRefused, err)
+		}
 		return fmt.Errorf("get playlist: %w", err)
 	}
 

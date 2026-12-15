@@ -96,7 +96,9 @@ func FetchStream(ctx context.Context, client *internal.Req, username string) (*S
 	apiURL := fmt.Sprintf("%sapi/chatvideocontext/%s/", server.Config.Domain, username)
 	body, err := client.Get(ctx, apiURL)
 	if err != nil {
-		if errors.Is(err, internal.ErrCloudflareBlocked) {
+		// A 403 from the room API is a refusal (ErrForbidden), not necessarily a private show:
+		// try the browser fallback for it as for a Cloudflare block.
+		if errors.Is(err, internal.ErrCloudflareBlocked) || errors.Is(err, internal.ErrForbidden) {
 			if body, berr := internal.BrowserAPIGet(ctx, server.Config.Domain, apiURL); berr == nil {
 				if stream, perr := parseAPIStream(username, body); perr == nil ||
 					errors.Is(perr, internal.ErrChannelOffline) ||
